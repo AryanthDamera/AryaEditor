@@ -975,8 +975,8 @@ private fun exportTrimmedVideo(
     val editedItem = androidx.media3.transformer.EditedMediaItem.Builder(clippedItem)
         .setEffects(
             Effects(
-                audioProcessors = emptyList(),
-                videoEffects = buildVideoEffects(overlayText, rotationDegrees)
+                emptyList(),
+                buildVideoEffects(overlayText, rotationDegrees)
             )
         )
         .build()
