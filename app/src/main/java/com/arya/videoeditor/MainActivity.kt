@@ -917,8 +917,8 @@ fun VideoPreview(videoUri: Uri) {
                     onClick = {
                         exportTrimmedVideo(
                             context = context,
-                            videoUri = videoUri,
                             clipUris = clipSequence,
+                            trimClipIndex = player.currentMediaItemIndex,
                             startMs = trimStartMs,
                             endMs = trimEndMs,
                             onStatus = { exportStatus = it },
@@ -1140,8 +1140,8 @@ private fun buildVideoEffects(text: String, rotationDegrees: Int): List<androidx
 @OptIn(UnstableApi::class)
 private fun exportTrimmedVideo(
     context: android.content.Context,
-    videoUri: Uri,
     clipUris: List<Uri>,
+    trimClipIndex: Int,
     startMs: Long,
     endMs: Long,
     onStatus: (String) -> Unit,
@@ -1160,7 +1160,7 @@ private fun exportTrimmedVideo(
 
     val editedItems = clipUris.mapIndexed { index, uri ->
         val mediaItemBuilder = MediaItem.Builder().setUri(uri)
-        if (index == 0) {
+        if (index == trimClipIndex) {
             mediaItemBuilder.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(startMs)
