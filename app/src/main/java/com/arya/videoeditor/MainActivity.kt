@@ -342,12 +342,31 @@ fun VideoPreview(videoUri: Uri) {
     var isPlaying by remember(player) {
         mutableStateOf(false)
     }
+    var trimStartMs by remember(player) {
+        mutableLongStateOf(0L)
+    }
+
+    var trimEndMs by remember(player) {
+        mutableLongStateOf(0L)
+    }
 
     LaunchedEffect(player) {
         while (true) {
             val duration = player.duration
             videoDuration = if (duration > 0) duration else 0L
 
+            if (videoDuration > 0L && trimEndMs == 0L) {
+                trimEndMs = videoDuration
+            }
+
+            if (
+                player.isPlaying &&
+                trimEndMs > trimStartMs &&
+                player.currentPosition >= trimEndMs
+            ) {
+                player.pause()
+                player.seekTo(trimStartMs)
+            }
             currentPosition = player.currentPosition
                 .coerceAtLeast(0L)
                 .let { position ->
@@ -414,6 +433,12 @@ fun VideoPreview(videoUri: Uri) {
                     if (player.isPlaying) {
                         player.pause()
                     } else {
+                        if (
+                            player.currentPosition < trimStartMs ||
+                            player.currentPosition >= trimEndMs
+                        ) {
+                            player.seekTo(trimStartMs)
+                        }
                         player.play()
                     }
                     isPlaying = player.isPlaying
@@ -476,6 +501,71 @@ fun VideoPreview(videoUri: Uri) {
                 currentPosition = position
             }
         )
+        if (videoDuration > 0L && trimEndMs > 0L) {
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Text(
+                text = "TRIM VIDEO",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+
+            Text(
+                text = "Select the section you want to keep",
+                color = SecondaryText,
+                fontSize = 12.sp
+            )
+
+            RangeSlider(
+                value = trimStartMs.toFloat()..trimEndMs.toFloat(),
+                onValueChange = { range ->
+                    val minimumGap = 500L.coerceAtMost(videoDuration)
+                    val newStart = range.start.toLong()
+                        .coerceIn(0L, videoDuration - minimumGap)
+                    val newEnd = range.endInclusive.toLong()
+                        .coerceIn(newStart + minimumGap, videoDuration)
+
+                    trimStartMs = newStart
+                    trimEndMs = newEnd
+
+                    if (currentPosition < trimStartMs || currentPosition > trimEndMs) {
+                        player.seekTo(trimStartMs)
+                        currentPosition = trimStartMs
+                    }
+                },
+                valueRange = 0f..videoDuration.toFloat()
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Start: ${formatVideoTime(trimStartMs)}",
+                    color = Accent,
+                    fontSize = 12.sp
+                )
+
+                Text(
+                    text = "End: ${formatVideoTime(trimEndMs)}",
+                    color = Accent,
+                    fontSize = 12.sp
+                )
+            }
+
+            TextButton(
+                onClick = {
+                    trimStartMs = 0L
+                    trimEndMs = videoDuration
+                    player.seekTo(0L)
+                    currentPosition = 0L
+                },
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text("Reset trim", color = SecondaryText)
+            }
+        }
     }
 }
 
