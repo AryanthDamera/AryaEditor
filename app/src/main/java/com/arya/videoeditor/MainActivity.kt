@@ -14,7 +14,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
-import androidx.media3.common.Effects
+import androidx.media3.transformer.Effects
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
@@ -973,7 +973,12 @@ private fun exportTrimmedVideo(
     onStatus("Preparing video export...")
 
     val editedItem = androidx.media3.transformer.EditedMediaItem.Builder(clippedItem)
-        .setEffects(Effects(emptyList(), buildVideoEffects(overlayText, rotationDegrees)))
+        .setEffects(
+            Effects(
+                audioProcessors = emptyList(),
+                videoEffects = buildVideoEffects(overlayText, rotationDegrees)
+            )
+        )
         .build()
 
     val transformer = Transformer.Builder(context)
