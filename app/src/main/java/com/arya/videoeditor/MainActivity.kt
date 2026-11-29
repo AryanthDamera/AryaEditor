@@ -208,9 +208,14 @@ fun AryaEditorApp() {
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = projectName,
-                        onValueChange = {
-                            projectName = it
-                            preferences.edit().putString("project_name", it).apply()
+                        onValueChange = { newName ->
+                            projectName = newName
+                            preferences.edit().putString("project_name", newName).apply()
+                            selectedVideo?.let { uri ->
+                                recentProjects = upsertRecentProject(
+                                    preferences, recentProjects, newName, uri
+                                )
+                            }
                         },
                         singleLine = true,
                         label = { Text("Project name") },
