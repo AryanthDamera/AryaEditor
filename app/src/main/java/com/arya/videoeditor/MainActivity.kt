@@ -1,6 +1,11 @@
 package com.arya.videoeditor
 
 import android.graphics.Bitmap
+import android.text.SpannableString
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.graphics.Typeface
 import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
@@ -9,6 +14,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.common.Effects
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.ScaleAndRotateTransformation
 import java.io.File
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -370,6 +380,8 @@ fun VideoPreview(videoUri: Uri) {
     val context = LocalContext.current
     var exportStatus by remember(videoUri) { mutableStateOf("") }
     var isExporting by remember(videoUri) { mutableStateOf(false) }
+    var overlayText by remember(videoUri) { mutableStateOf("") }
+    var rotationDegrees by remember(videoUri) { mutableIntStateOf(0) }
 
     val player = remember(videoUri) {
         ExoPlayer.Builder(context).build().apply {
@@ -377,6 +389,10 @@ fun VideoPreview(videoUri: Uri) {
             prepare()
             playWhenReady = false
         }
+    }
+
+    LaunchedEffect(player, overlayText, rotationDegrees) {
+        player.setVideoEffects(buildVideoEffects(overlayText, rotationDegrees))
     }
 
     var currentPosition by remember(player) {
@@ -456,20 +472,25 @@ fun VideoPreview(videoUri: Uri) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    this.player = player
-                    useController = false
-                }
-            },
-            update = { view ->
-                view.player = player
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-        )
+        Box(
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        ) {
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = false } },
+                update = { view -> view.player = player },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (overlayText.isNotBlank()) {
+                Text(
+                    text = overlayText,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp)
+                        .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(15.dp))
 
@@ -567,6 +588,31 @@ fun VideoPreview(videoUri: Uri) {
                 player.volume = volume
             }) {
                 Text(if (isMuted) "Unmute" else "Mute", color = Color.White)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        Text("TEXT OVERLAY", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        OutlinedTextField(
+            value = overlayText,
+            onValueChange = { overlayText = it.take(80) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("Type text to place on your video") },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                focusedBorderColor = Accent, unfocusedBorderColor = SecondaryText
+            )
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Text("ROTATE VIDEO", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0, 90, 180, 270).forEach { degrees ->
+                val selected = rotationDegrees == degrees
+                OutlinedButton(
+                    onClick = { rotationDegrees = degrees },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected) Accent else Color.White)
+                ) { Text("${degrees}°") }
             }
         }
 
@@ -691,7 +737,9 @@ fun VideoPreview(videoUri: Uri) {
                             startMs = trimStartMs,
                             endMs = trimEndMs,
                             onStatus = { exportStatus = it },
-                            onExporting = { isExporting = it }
+                            onExporting = { isExporting = it },
+                            overlayText = overlayText,
+                            rotationDegrees = rotationDegrees
                         )
                     },
                     modifier = Modifier.weight(1f),
@@ -882,6 +930,28 @@ fun TimelineFilmstrip(
 }
 
 
+
+@OptIn(UnstableApi::class)
+private fun buildVideoEffects(text: String, rotationDegrees: Int): List<androidx.media3.effect.GlEffect> {
+    val effects = mutableListOf<androidx.media3.effect.GlEffect>()
+    if (rotationDegrees % 360 != 0) {
+        effects.add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotationDegrees.toFloat()).build())
+    }
+    if (text.isNotBlank()) {
+        val styledText = SpannableString(text).apply {
+            setSpan(ForegroundColorSpan(android.graphics.Color.WHITE), 0, length, 0)
+            setSpan(BackgroundColorSpan(android.graphics.Color.argb(170, 0, 0, 0)), 0, length, 0)
+            setSpan(StyleSpan(Typeface.BOLD), 0, length, 0)
+        }
+        val settings = StaticOverlaySettings.Builder()
+            .setOverlayFrameAnchor(0f, -0.82f)
+            .setBackgroundFrameAnchor(0f, -0.82f)
+            .build()
+        effects.add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(styledText, settings))))
+    }
+    return effects
+}
+
 @OptIn(UnstableApi::class)
 private fun exportTrimmedVideo(
     context: android.content.Context,
@@ -889,7 +959,9 @@ private fun exportTrimmedVideo(
     startMs: Long,
     endMs: Long,
     onStatus: (String) -> Unit,
-    onExporting: (Boolean) -> Unit
+    onExporting: (Boolean) -> Unit,
+    overlayText: String,
+    rotationDegrees: Int
 ) {
     if (endMs <= startMs) {
         onStatus("Choose a valid trim range.")
@@ -909,6 +981,10 @@ private fun exportTrimmedVideo(
 
     onExporting(true)
     onStatus("Preparing video export...")
+
+    val editedItem = androidx.media3.transformer.EditedMediaItem.Builder(clippedItem)
+        .setEffects(Effects(emptyList(), buildVideoEffects(overlayText, rotationDegrees)))
+        .build()
 
     val transformer = Transformer.Builder(context)
         .addListener(object : Transformer.Listener {
@@ -940,7 +1016,7 @@ private fun exportTrimmedVideo(
         .build()
 
     try {
-        transformer.start(clippedItem, outputFile.absolutePath)
+        transformer.start(editedItem, outputFile.absolutePath)
     } catch (error: Exception) {
         outputFile.delete()
         onStatus("Could not start export: ${error.message}")
