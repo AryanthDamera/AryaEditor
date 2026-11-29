@@ -511,12 +511,6 @@ fun VideoPreview(videoUri: Uri) {
         }
     }
 
-    LaunchedEffect(player, clipSequence) {
-        player.setMediaItems(clipSequence.map { MediaItem.fromUri(it) })
-        player.prepare()
-        player.seekTo(0, 0L)
-    }
-
     LaunchedEffect(player, overlayText, rotationDegrees) {
         player.setVideoEffects(buildVideoEffects(overlayText, rotationDegrees))
     }
@@ -548,6 +542,15 @@ fun VideoPreview(videoUri: Uri) {
         mutableLongStateOf(0L)
     }
     var lastMediaItemIndex by remember(player) { mutableIntStateOf(-1) }
+
+    LaunchedEffect(player, clipSequence) {
+        trimStartMs = 0L
+        trimEndMs = 0L
+        lastMediaItemIndex = -1
+        player.setMediaItems(clipSequence.map { MediaItem.fromUri(it) })
+        player.prepare()
+        player.seekTo(0, 0L)
+    }
 
     LaunchedEffect(player) {
         while (true) {
