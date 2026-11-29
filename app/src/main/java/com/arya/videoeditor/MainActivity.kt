@@ -67,14 +67,30 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AryaEditorApp() {
+    val appContext = LocalContext.current
+    val preferences = remember {
+        appContext.getSharedPreferences("arya_editor", android.content.Context.MODE_PRIVATE)
+    }
+    var projectName by remember {
+        mutableStateOf(preferences.getString("project_name", "My Project") ?: "My Project")
+    }
     var selectedVideo by remember {
-        mutableStateOf<Uri?>(null)
+        mutableStateOf(preferences.getString("last_video_uri", null)?.let(Uri::parse))
     }
 
     val videoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        selectedVideo = uri
+        uri?.let { selectedUri ->
+            try {
+                appContext.contentResolver.takePersistableUriPermission(
+                    selectedUri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) { }
+            selectedVideo = selectedUri
+            preferences.edit().putString("last_video_uri", selectedUri.toString()).apply()
+        }
     }
 
     Surface(
@@ -107,6 +123,26 @@ fun AryaEditorApp() {
                         fontSize = 11.sp,
                         color = Accent,
                         letterSpacing = 3.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = projectName,
+                        onValueChange = {
+                            projectName = it
+                            preferences.edit().putString("project_name", it).apply()
+                        },
+                        singleLine = true,
+                        label = { Text("Project name") },
+                        modifier = Modifier.width(190.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Accent,
+                            unfocusedBorderColor = SecondaryText,
+                            focusedLabelColor = Accent,
+                            unfocusedLabelColor = SecondaryText
+                        )
                     )
                 }
 
@@ -194,7 +230,7 @@ fun AryaEditorApp() {
 
                     Button(
                         onClick = {
-                            videoPicker.launch("video/*")
+                            videoPicker.launch(arrayOf("video/*"))
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -357,6 +393,7 @@ fun VideoPreview(videoUri: Uri) {
     var isMuted by remember(player) {
         mutableStateOf(false)
     }
+    var volume by remember(player) { mutableFloatStateOf(1f) }
 
     var playbackSpeed by remember(player) {
         mutableFloatStateOf(1f)
@@ -513,9 +550,21 @@ fun VideoPreview(videoUri: Uri) {
 
             Spacer(modifier = Modifier.weight(1f))
 
+            Text("Volume", color = SecondaryText, fontSize = 12.sp)
+            Slider(
+                value = volume,
+                onValueChange = { newVolume ->
+                    volume = newVolume
+                    isMuted = newVolume == 0f
+                    player.volume = newVolume
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f)
+            )
             TextButton(onClick = {
                 isMuted = !isMuted
-                player.volume = if (isMuted) 0f else 1f
+                volume = if (isMuted) 0f else 1f
+                player.volume = volume
             }) {
                 Text(if (isMuted) "Unmute" else "Mute", color = Color.White)
             }
