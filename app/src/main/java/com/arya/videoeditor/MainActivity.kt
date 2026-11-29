@@ -590,8 +590,11 @@ fun TimelineFilmstrip(
                                 .width(frameWidth)
                                 .height(78.dp)
                                 .clickable(enabled = videoDuration > 0L) {
-                                    val targetPosition =
+                                    val targetPosition = if (frames.size > 1) {
                                         videoDuration * index / (frames.size - 1)
+                                    } else {
+                                        0L
+                                    }
                                     onSeek(targetPosition)
                                 }
                         )
