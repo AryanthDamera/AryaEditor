@@ -1,6 +1,15 @@
 package com.arya.videoeditor
 
 import android.graphics.Bitmap
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import java.io.File
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
@@ -320,8 +329,11 @@ fun VideoThumbnail(videoUri: Uri) {
 }
 
 @Composable
+@OptIn(UnstableApi::class)
 fun VideoPreview(videoUri: Uri) {
     val context = LocalContext.current
+    var exportStatus by remember(videoUri) { mutableStateOf("") }
+    var isExporting by remember(videoUri) { mutableStateOf(false) }
 
     val player = remember(videoUri) {
         ExoPlayer.Builder(context).build().apply {
@@ -618,16 +630,38 @@ fun VideoPreview(videoUri: Uri) {
                 )
             }
 
-            TextButton(
-                onClick = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = {
+                        exportTrimmedVideo(
+                            context = context,
+                            videoUri = videoUri,
+                            startMs = trimStartMs,
+                            endMs = trimEndMs,
+                            onStatus = { exportStatus = it },
+                            onExporting = { isExporting = it }
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = !isExporting && trimEndMs > trimStartMs,
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                ) {
+                    Text(if (isExporting) "Exporting..." else "Export trimmed video")
+                }
+                OutlinedButton(onClick = {
                     trimStartMs = 0L
                     trimEndMs = videoDuration
                     player.seekTo(0L)
                     currentPosition = 0L
-                },
-                modifier = Modifier.align(Alignment.End)
-            ) {
-                Text("Reset trim", color = SecondaryText)
+                }) {
+                    Text("Reset")
+                }
+            }
+            if (exportStatus.isNotBlank()) {
+                Text(exportStatus, color = SecondaryText, fontSize = 12.sp)
             }
         }
     }
@@ -795,6 +829,107 @@ fun TimelineFilmstrip(
             color = SecondaryText,
             fontSize = 11.sp
         )
+    }
+}
+
+
+@OptIn(UnstableApi::class)
+private fun exportTrimmedVideo(
+    context: android.content.Context,
+    videoUri: Uri,
+    startMs: Long,
+    endMs: Long,
+    onStatus: (String) -> Unit,
+    onExporting: (Boolean) -> Unit
+) {
+    if (endMs <= startMs) {
+        onStatus("Choose a valid trim range.")
+        return
+    }
+
+    val outputFile = File(context.cacheDir, "arya_export_${System.currentTimeMillis()}.mp4")
+    val clippedItem = MediaItem.Builder()
+        .setUri(videoUri)
+        .setClippingConfiguration(
+            MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(startMs)
+                .setEndPositionMs(endMs)
+                .build()
+        )
+        .build()
+
+    onExporting(true)
+    onStatus("Preparing video export...")
+
+    val transformer = Transformer.Builder(context)
+        .addListener(object : Transformer.Listener {
+            override fun onCompleted(
+                composition: androidx.media3.transformer.Composition,
+                exportResult: ExportResult
+            ) {
+                try {
+                    val location = saveExportToDevice(context, outputFile)
+                    onStatus("Export complete: $location")
+                } catch (error: Exception) {
+                    onStatus("Export finished, but saving failed: ${error.message}")
+                } finally {
+                    outputFile.delete()
+                    onExporting(false)
+                }
+            }
+
+            override fun onError(
+                composition: androidx.media3.transformer.Composition,
+                exportResult: ExportResult,
+                exportException: ExportException
+            ) {
+                outputFile.delete()
+                onStatus("Export failed: ${exportException.message ?: "Unknown error"}")
+                onExporting(false)
+            }
+        })
+        .build()
+
+    try {
+        transformer.start(clippedItem, outputFile.absolutePath)
+    } catch (error: Exception) {
+        outputFile.delete()
+        onStatus("Could not start export: ${error.message}")
+        onExporting(false)
+    }
+}
+
+private fun saveExportToDevice(context: android.content.Context, source: File): String {
+    val fileName = "AryaEditor_${System.currentTimeMillis()}.mp4"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/AryaEditor")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Could not create output video")
+        try {
+            resolver.openOutputStream(uri)?.use { output ->
+                source.inputStream().use { input -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not open output stream")
+            val completed = ContentValues().apply {
+                put(MediaStore.Video.Media.IS_PENDING, 0)
+            }
+            resolver.update(uri, completed, null, null)
+            "Movies/AryaEditor/$fileName"
+        } catch (error: Exception) {
+            resolver.delete(uri, null, null)
+            throw error
+        }
+    } else {
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir
+        val folder = File(base, "AryaEditor").apply { mkdirs() }
+        val destination = File(folder, fileName)
+        source.copyTo(destination, overwrite = true)
+        destination.absolutePath
     }
 }
 
