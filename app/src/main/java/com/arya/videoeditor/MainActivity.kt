@@ -489,13 +489,32 @@ fun VideoPreview(videoUri: Uri) {
     var isExporting by remember(videoUri) { mutableStateOf(false) }
     var overlayText by remember(videoUri) { mutableStateOf("") }
     var rotationDegrees by remember(videoUri) { mutableIntStateOf(0) }
+    var clipSequence by remember(videoUri) { mutableStateOf(listOf(videoUri)) }
+    val addClipsPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selectedUris ->
+        if (selectedUris.isNotEmpty()) {
+            selectedUris.forEach { uri ->
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: SecurityException) { }
+            }
+            clipSequence = (clipSequence + selectedUris).distinctBy { it.toString() }
+        }
+    }
 
     val player = remember(videoUri) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(videoUri))
-            prepare()
             playWhenReady = false
         }
+    }
+
+    LaunchedEffect(player, clipSequence) {
+        player.setMediaItems(clipSequence.map { MediaItem.fromUri(it) })
+        player.prepare()
+        player.seekTo(0, 0L)
     }
 
     LaunchedEffect(player, overlayText, rotationDegrees) {
@@ -575,6 +594,66 @@ fun VideoPreview(videoUri: Uri) {
             color = Color.White,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("CLIP SEQUENCE  •  ${clipSequence.size}", color = Accent, fontSize = 12.sp)
+            OutlinedButton(onClick = { addClipsPicker.launch(arrayOf("video/*")) }) {
+                Text("＋ Add clips")
+            }
+        }
+        clipSequence.forEachIndexed { index, clipUri ->
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = CardColor
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${index + 1}. ${clipUri.lastPathSegment?.takeLast(24) ?: "Video clip"}",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1
+                    )
+                    TextButton(
+                        enabled = index > 0,
+                        onClick = {
+                            val items = clipSequence.toMutableList()
+                            val item = items.removeAt(index)
+                            items.add(index - 1, item)
+                            clipSequence = items
+                        }
+                    ) { Text("↑") }
+                    TextButton(
+                        enabled = index < clipSequence.lastIndex,
+                        onClick = {
+                            val items = clipSequence.toMutableList()
+                            val item = items.removeAt(index)
+                            items.add(index + 1, item)
+                            clipSequence = items
+                        }
+                    ) { Text("↓") }
+                    TextButton(
+                        enabled = clipSequence.size > 1,
+                        onClick = { clipSequence = clipSequence.filterIndexed { i, _ -> i != index } }
+                    ) { Text("×", color = SecondaryText) }
+                }
+            }
+        }
+        Text(
+            "Playback follows the clip order shown above. Reordering restarts the sequence.",
+            color = SecondaryText,
+            fontSize = 11.sp
         )
 
         Spacer(modifier = Modifier.height(12.dp))
