@@ -18,6 +18,10 @@ Status definitions: **Implemented** means code exists; **Verified** means a succ
 - [x] Project name and last selected video URI persistence.
 
 ## Implemented in current branch; verification pending
+- [x] Persistent Recent Projects list (up to 10 entries).
+- [x] Reopen a recent video project from the home screen.
+- [x] Rename projects and keep the recent-project entry synchronized.
+- [x] Remove entries from the recent-project list.
 - [ ] Text overlay in preview/export.
 - [ ] Rotation (0°, 90°, 180°, 270°) in preview/export.
 - [ ] Latest Media3 Effects constructor correction.
