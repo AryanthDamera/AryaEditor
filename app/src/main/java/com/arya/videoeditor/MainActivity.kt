@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -549,13 +551,10 @@ fun TimelineFilmstrip(
         return
     }
 
-    val frameWidth = 72.dp
-    val stripWidth = frameWidth * frames.size
     val playheadFraction = (
         currentPosition.toFloat() /
             videoDuration.coerceAtLeast(1L).toFloat()
         ).coerceIn(0f, 1f)
-    val playheadOffset = (stripWidth - 2.dp) * playheadFraction
 
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -569,47 +568,79 @@ fun TimelineFilmstrip(
 
         Spacer(modifier = Modifier.height(7.dp))
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(stripWidth)
-                    .height(78.dp)
-                    .clip(RoundedCornerShape(8.dp))
-            ) {
-                Row {
-                    frames.forEachIndexed { index, frame ->
-                        Image(
-                            bitmap = frame.asImageBitmap(),
-                            contentDescription = "Timeline frame ${index + 1}",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .width(frameWidth)
-                                .height(78.dp)
-                                .clickable(enabled = videoDuration > 0L) {
-                                    val targetPosition = if (frames.size > 1) {
-                                        videoDuration * index / (frames.size - 1)
-                                    } else {
-                                        0L
-                                    }
-                                    onSeek(targetPosition)
-                                }
-                        )
+                .height(78.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .pointerInput(videoDuration, frames.size) {
+                    fun seekToTouchPosition(x: Float) {
+                        if (videoDuration <= 0L || size.width <= 0) return
+
+                        val fraction = (x / size.width)
+                            .coerceIn(0f, 1f)
+
+                        onSeek((videoDuration * fraction).toLong())
+                    }
+
+                    detectTapGestures { offset ->
+                        seekToTouchPosition(offset.x)
                     }
                 }
+                .pointerInput(videoDuration, frames.size) {
+                    fun seekToTouchPosition(x: Float) {
+                        if (videoDuration <= 0L || size.width <= 0) return
 
-                Box(
-                    modifier = Modifier
-                        .offset(x = playheadOffset)
-                        .width(2.dp)
-                        .fillMaxHeight()
-                        .background(Accent)
-                )
+                        val fraction = (x / size.width)
+                            .coerceIn(0f, 1f)
+
+                        onSeek((videoDuration * fraction).toLong())
+                    }
+
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            seekToTouchPosition(offset.x)
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            seekToTouchPosition(change.position.x)
+                        }
+                    )
+                }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(CardColor)
+            ) {
+                frames.forEach { frame ->
+                    Image(
+                        bitmap = frame.asImageBitmap(),
+                        contentDescription = "Video timeline frame",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             }
+
+            Box(
+                modifier = Modifier
+                    .offset(x = maxWidth * playheadFraction)
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .background(Accent)
+            )
         }
+
+        Spacer(modifier = Modifier.height(5.dp))
+
+        Text(
+            text = "Drag across the thumbnails to scrub",
+            color = SecondaryText,
+            fontSize = 11.sp
+        )
     }
 }
 
