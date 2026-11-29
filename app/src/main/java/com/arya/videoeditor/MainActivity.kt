@@ -918,6 +918,7 @@ fun VideoPreview(videoUri: Uri) {
                         exportTrimmedVideo(
                             context = context,
                             videoUri = videoUri,
+                            clipUris = clipSequence,
                             startMs = trimStartMs,
                             endMs = trimEndMs,
                             onStatus = { exportStatus = it },
@@ -1140,6 +1141,7 @@ private fun buildVideoEffects(text: String, rotationDegrees: Int): List<androidx
 private fun exportTrimmedVideo(
     context: android.content.Context,
     videoUri: Uri,
+    clipUris: List<Uri>,
     startMs: Long,
     endMs: Long,
     onStatus: (String) -> Unit,
@@ -1153,27 +1155,31 @@ private fun exportTrimmedVideo(
     }
 
     val outputFile = File(context.cacheDir, "arya_export_${System.currentTimeMillis()}.mp4")
-    val clippedItem = MediaItem.Builder()
-        .setUri(videoUri)
-        .setClippingConfiguration(
-            MediaItem.ClippingConfiguration.Builder()
-                .setStartPositionMs(startMs)
-                .setEndPositionMs(endMs)
-                .build()
-        )
-        .build()
-
     onExporting(true)
-    onStatus("Preparing video export...")
+    onStatus("Preparing ${clipUris.size} clip(s) for export...")
 
-    val editedItem = androidx.media3.transformer.EditedMediaItem.Builder(clippedItem)
-        .setEffects(
-            Effects(
-                emptyList(),
-                buildVideoEffects(overlayText, rotationDegrees)
+    val editedItems = clipUris.mapIndexed { index, uri ->
+        val mediaItemBuilder = MediaItem.Builder().setUri(uri)
+        if (index == 0) {
+            mediaItemBuilder.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(startMs)
+                    .setEndPositionMs(endMs)
+                    .build()
             )
-        )
-        .build()
+        }
+        androidx.media3.transformer.EditedMediaItem.Builder(mediaItemBuilder.build())
+            .setEffects(
+                Effects(
+                    emptyList(),
+                    buildVideoEffects(overlayText, rotationDegrees)
+                )
+            )
+            .build()
+    }
+    val videoSequence =
+        androidx.media3.transformer.EditedMediaItemSequence.withAudioAndVideoFrom(editedItems)
+    val composition = androidx.media3.transformer.Composition.Builder(videoSequence).build()
 
     val transformer = Transformer.Builder(context)
         .addListener(object : Transformer.Listener {
@@ -1205,7 +1211,7 @@ private fun exportTrimmedVideo(
         .build()
 
     try {
-        transformer.start(editedItem, outputFile.absolutePath)
+        transformer.start(composition, outputFile.absolutePath)
     } catch (error: Exception) {
         outputFile.delete()
         onStatus("Could not start export: ${error.message}")
