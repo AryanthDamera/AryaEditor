@@ -480,16 +480,6 @@ fun VideoPreview(videoUri: Uri) {
                 update = { view -> view.player = player },
                 modifier = Modifier.fillMaxSize()
             )
-            if (overlayText.isNotBlank()) {
-                Text(
-                    text = overlayText,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp)
-                        .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                )
-            }
         }
 
         Spacer(modifier = Modifier.height(15.dp))
