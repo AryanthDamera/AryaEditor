@@ -57,11 +57,77 @@ import com.arya.videoeditor.ui.theme.AryaEditorTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Background = Color(0xFF0B0D12)
 private val CardColor = Color(0xFF171B25)
 private val Accent = Color(0xFF8B78FF)
 private val SecondaryText = Color(0xFF9299AA)
+
+private data class RecentProject(
+    val name: String,
+    val videoUri: String,
+    val updatedAt: Long
+)
+
+private fun loadRecentProjects(preferences: android.content.SharedPreferences): List<RecentProject> {
+    val raw = preferences.getString("recent_projects", null) ?: return emptyList()
+    return try {
+        val array = JSONArray(raw)
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val uri = item.optString("videoUri")
+                if (uri.isNotBlank()) {
+                    add(
+                        RecentProject(
+                            name = item.optString("name", "Untitled Project"),
+                            videoUri = uri,
+                            updatedAt = item.optLong("updatedAt", 0L)
+                        )
+                    )
+                }
+            }
+        }.sortedByDescending { it.updatedAt }.take(10)
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun saveRecentProjects(
+    preferences: android.content.SharedPreferences,
+    projects: List<RecentProject>
+) {
+    val array = JSONArray()
+    projects.sortedByDescending { it.updatedAt }.take(10).forEach { project ->
+        array.put(
+            JSONObject().apply {
+                put("name", project.name)
+                put("videoUri", project.videoUri)
+                put("updatedAt", project.updatedAt)
+            }
+        )
+    }
+    preferences.edit().putString("recent_projects", array.toString()).apply()
+}
+
+private fun upsertRecentProject(
+    preferences: android.content.SharedPreferences,
+    projects: List<RecentProject>,
+    name: String,
+    videoUri: Uri
+): List<RecentProject> {
+    val updated = RecentProject(
+        name = name.ifBlank { "Untitled Project" },
+        videoUri = videoUri.toString(),
+        updatedAt = System.currentTimeMillis()
+    )
+    val result = (listOf(updated) + projects.filterNot { it.videoUri == updated.videoUri })
+        .take(10)
+    saveRecentProjects(preferences, result)
+    return result
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,6 +153,9 @@ fun AryaEditorApp() {
     var selectedVideo by remember {
         mutableStateOf(preferences.getString("last_video_uri", null)?.let(Uri::parse))
     }
+    var recentProjects by remember {
+        mutableStateOf(loadRecentProjects(preferences))
+    }
 
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -100,6 +169,7 @@ fun AryaEditorApp() {
             } catch (_: SecurityException) { }
             selectedVideo = selectedUri
             preferences.edit().putString("last_video_uri", selectedUri.toString()).apply()
+            recentProjects = upsertRecentProject(preferences, recentProjects, projectName, selectedUri)
         }
     }
 
@@ -279,47 +349,79 @@ fun AryaEditorApp() {
                 Spacer(modifier = Modifier.height(25.dp))
             }
 
-            Text(
-                text = "Recent Projects",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Recent Projects",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${recentProjects.size}/10",
+                    color = SecondaryText,
+                    fontSize = 12.sp
+                )
+            }
 
             Spacer(modifier = Modifier.height(15.dp))
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = CardColor
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(25.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            if (recentProjects.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = CardColor
                 ) {
-                    Text(
-                        text = "📁",
-                        fontSize = 35.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "No projects yet",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    Spacer(modifier = Modifier.height(5.dp))
-
-                    Text(
-                        text = "Your editing projects will appear here.",
-                        color = SecondaryText,
-                        fontSize = 12.sp
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(25.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("📁", fontSize = 35.sp)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text("No projects yet", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Text("Import a video to create your first project.", color = SecondaryText, fontSize = 12.sp)
+                    }
+                }
+            } else {
+                recentProjects.forEach { project ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = CardColor
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val uri = Uri.parse(project.videoUri)
+                                projectName = project.name
+                                selectedVideo = uri
+                                preferences.edit()
+                                    .putString("project_name", project.name)
+                                    .putString("last_video_uri", project.videoUri)
+                                    .apply()
+                                recentProjects = upsertRecentProject(
+                                    preferences, recentProjects, project.name, uri
+                                )
+                            }.padding(horizontal = 15.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🎬", fontSize = 25.sp)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(project.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("Tap to reopen video", color = SecondaryText, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = {
+                                recentProjects = recentProjects.filterNot { it.videoUri == project.videoUri }
+                                saveRecentProjects(preferences, recentProjects)
+                            }) {
+                                Text("Remove", color = SecondaryText)
+                            }
+                        }
+                    }
                 }
             }
 
