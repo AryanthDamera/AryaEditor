@@ -1,6 +1,7 @@
 # AryaEditor — Known Bugs and Verification
 
 ## Open / awaiting verification
+- [ ] Verify Recent Projects reopen correctly after app restart and handle revoked source URI permissions gracefully.
 - [ ] Build the current branch after the Media3 Effects constructor fix.
 - [ ] Verify the text overlay appears in preview and is burned into exported output.
 - [ ] Verify all rotation choices in preview and exported output.
