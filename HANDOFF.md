@@ -1,28 +1,34 @@
 # AryaEditor — Development Handoff
 
-## Current branch
-`feature/thumbnail-filmstrip`
+## Repository
+- Repository: `AryanthDamera/AryaEditor`
+- Branch: `feature/thumbnail-filmstrip`
+- Pull latest: `git pull origin feature/thumbnail-filmstrip`
+
+## Work committed in this development session
+- Added `EditorProject.kt`: clip, audio, text overlay, canvas, filter, transition, color adjustment and export models; timeline position, seek mapping, reorder and split calculations.
+- Added `EditorProjectStore.kt`: versioned JSON save/load/list/delete for complete project metadata.
+- Added `ProjectHistory.kt`: bounded immutable undo/redo history core.
+- Added tests for timeline calculations and undo/redo behavior.
+- Added multi-clip import, reorder, remove and playlist playback controls in `MainActivity.kt`.
+- Added Media3 Composition export for ordered clips, applying trim to the currently selected clip.
+- Reset trim state when the sequence changes or playback advances to another media item.
+- Added Android CI workflow for unit tests and debug APK assembly; removed duplicate build workflow.
+- Updated project documentation.
+
+## Latest known commit
+`1d3141eb3687062501e0bd7fde165c2c7c705566` (removal of duplicate workflow; later commits may follow).
 
 ## Current status
-The project is an early single-clip Android video editor. The developer previously confirmed the core import/playback/trim/export features worked on a phone. A newer text overlay and rotation bundle was added afterward and has not yet passed a confirmed build.
+Core single-video editing was previously reported working by the developer. Text/rotation, multi-clip playlist/export and newly added project infrastructure are implemented in source but require a successful CI build and device verification. The project model/store/history are not yet fully connected to all editor UI actions.
 
-## Latest change
-- Added a persistent Recent Projects library (up to 10 items) using SharedPreferences + org.json. Users can reopen, rename and remove saved entries.
-- Fixed the Java Media3 `Effects` constructor call to use positional arguments:
-  `Effects(emptyList(), buildVideoEffects(overlayText, rotationDegrees))`.
-- Added project status documentation.
-- Added an Android debug-build GitHub Actions workflow (subject to repository Actions permissions).
+## Next development tasks
+1. Inspect the current GitHub Actions result and fix compile/test failures.
+2. Integrate EditorProjectStore with project creation, editing, reopen and deletion.
+3. Connect ProjectHistory to edit operations and add visible Undo/Redo.
+4. Implement per-clip trim/split and timeline interaction.
+5. Add color controls, crop/canvas, audio tracks, transitions and export presets.
+6. Profile performance and verify all workflows on a real device.
 
-## Next immediate steps
-1. Run the GitHub Actions debug build and inspect its result.
-2. Resolve any compile errors before adding features.
-3. Have the developer install the debug build and verify overlay, rotation, trim, export and Recent Projects.
-4. Continue with the multi-clip timeline foundation.
-
-## Build limitation
-The assistant can inspect and modify repository source but cannot run Android Studio or test on the developer's physical device. A CI result or developer build is required before claiming the app compiles.
-
-## Pull latest changes
-```bash
-git pull origin feature/thumbnail-filmstrip
-```
+## Verification limitation
+Repository changes can be committed and CI inspected, but Android Studio and physical-device testing must be performed by CI or the developer. Never mark features complete based only on source code.
