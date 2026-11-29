@@ -342,6 +342,13 @@ fun VideoPreview(videoUri: Uri) {
     var isPlaying by remember(player) {
         mutableStateOf(false)
     }
+    var isMuted by remember(player) {
+        mutableStateOf(false)
+    }
+
+    var playbackSpeed by remember(player) {
+        mutableFloatStateOf(1f)
+    }
     var trimStartMs by remember(player) {
         mutableLongStateOf(0L)
     }
@@ -428,26 +435,77 @@ fun VideoPreview(videoUri: Uri) {
                 fontSize = 13.sp
             )
 
-            Button(
-                onClick = {
-                    if (player.isPlaying) {
-                        player.pause()
-                    } else {
-                        if (
-                            player.currentPosition < trimStartMs ||
-                            player.currentPosition >= trimEndMs
-                        ) {
-                            player.seekTo(trimStartMs)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {
+                    val target = (player.currentPosition - 5_000L)
+                        .coerceAtLeast(trimStartMs)
+                    player.seekTo(target)
+                    currentPosition = target
+                }) {
+                    Text("-5s", color = Color.White)
+                }
+
+                Button(
+                    onClick = {
+                        if (player.isPlaying) {
+                            player.pause()
+                        } else {
+                            if (
+                                player.currentPosition < trimStartMs ||
+                                player.currentPosition >= trimEndMs
+                            ) {
+                                player.seekTo(trimStartMs)
+                            }
+                            player.play()
                         }
-                        player.play()
-                    }
-                    isPlaying = player.isPlaying
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Accent
-                )
-            ) {
-                Text(if (isPlaying) "Pause" else "Play")
+                        isPlaying = player.isPlaying
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                ) {
+                    Text(if (isPlaying) "Pause" else "Play")
+                }
+
+                TextButton(onClick = {
+                    val target = (player.currentPosition + 5_000L)
+                        .coerceAtMost(trimEndMs)
+                    player.seekTo(target)
+                    currentPosition = target
+                }) {
+                    Text("+5s", color = Color.White)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("Speed", color = SecondaryText, fontSize = 12.sp)
+            listOf(0.5f, 1f, 1.5f, 2f).forEach { speed ->
+                val selected = playbackSpeed == speed
+                TextButton(
+                    onClick = {
+                        playbackSpeed = speed
+                        player.setPlaybackSpeed(speed)
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "${speed}x",
+                        color = if (selected) Accent else Color.White,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            TextButton(onClick = {
+                isMuted = !isMuted
+                player.volume = if (isMuted) 0f else 1f
+            }) {
+                Text(if (isMuted) "Unmute" else "Mute", color = Color.White)
             }
         }
 
@@ -466,7 +524,9 @@ fun VideoPreview(videoUri: Uri) {
                 videoDuration.toFloat().coerceAtLeast(1f)
             ),
             onValueChange = { newPosition ->
-                currentPosition = newPosition.toLong()
+                val lowerBound = trimStartMs
+                val upperBound = trimEndMs.takeIf { it > 0L } ?: videoDuration
+                currentPosition = newPosition.toLong().coerceIn(lowerBound, upperBound)
                 player.seekTo(currentPosition)
             },
             valueRange = 0f..videoDuration.toFloat().coerceAtLeast(1f),
@@ -497,8 +557,12 @@ fun VideoPreview(videoUri: Uri) {
             videoDuration = videoDuration,
             currentPosition = currentPosition,
             onSeek = { position ->
-                player.seekTo(position)
-                currentPosition = position
+                val boundedPosition = position.coerceIn(
+                    trimStartMs,
+                    trimEndMs.takeIf { it > 0L } ?: videoDuration
+                )
+                player.seekTo(boundedPosition)
+                currentPosition = boundedPosition
             }
         )
         if (videoDuration > 0L && trimEndMs > 0L) {
