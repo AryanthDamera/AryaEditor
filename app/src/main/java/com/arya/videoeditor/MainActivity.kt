@@ -950,7 +950,7 @@ private fun exportTrimmedVideo(
 
 private fun saveExportToDevice(context: android.content.Context, source: File): String {
     val fileName = "AryaEditor_${System.currentTimeMillis()}.mp4"
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
