@@ -1,46 +1,17 @@
-
 package com.arya.videoeditor
 
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
-
-import androidx.compose.ui.platform.LocalContext
-
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-
-import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.runtime.produceState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.runtime.DisposableEffect
-import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
-
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,11 +20,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import com.arya.videoeditor.ui.theme.AryaEditorTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private val Background = Color(0xFF0B0D12)
 private val CardColor = Color(0xFF171B25)
@@ -67,7 +49,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             AryaEditorTheme {
                 AryaEditorApp()
-
             }
         }
     }
@@ -75,7 +56,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AryaEditorApp() {
-
     var selectedVideo by remember {
         mutableStateOf<Uri?>(null)
     }
@@ -98,8 +78,6 @@ fun AryaEditorApp() {
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
-
-            // App Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -138,7 +116,6 @@ fun AryaEditorApp() {
 
             Spacer(modifier = Modifier.height(35.dp))
 
-            // Welcome section
             Text(
                 text = "Create something",
                 fontSize = 29.sp,
@@ -163,7 +140,6 @@ fun AryaEditorApp() {
 
             Spacer(modifier = Modifier.height(30.dp))
 
-            // New project card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -172,7 +148,6 @@ fun AryaEditorApp() {
                 Column(
                     modifier = Modifier.padding(22.dp)
                 ) {
-
                     Text(
                         text = "NEW PROJECT",
                         color = SecondaryText,
@@ -229,9 +204,7 @@ fun AryaEditorApp() {
 
             Spacer(modifier = Modifier.height(25.dp))
 
-            // Video Preview
             if (selectedVideo != null) {
-
                 Text(
                     text = "VIDEO THUMBNAIL",
                     color = Accent,
@@ -249,7 +222,6 @@ fun AryaEditorApp() {
                 Spacer(modifier = Modifier.height(25.dp))
             }
 
-            // Recent projects
             Text(
                 text = "Recent Projects",
                 color = Color.White,
@@ -270,7 +242,6 @@ fun AryaEditorApp() {
                         .padding(25.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-
                     Text(
                         text = "📁",
                         fontSize = 35.sp
@@ -308,9 +279,9 @@ fun AryaEditorApp() {
         }
     }
 }
+
 @Composable
 fun VideoThumbnail(videoUri: Uri) {
-
     val context = LocalContext.current
 
     val bitmap = produceState<Bitmap?>(
@@ -318,17 +289,14 @@ fun VideoThumbnail(videoUri: Uri) {
         key1 = videoUri
     ) {
         value = withContext(Dispatchers.IO) {
-
             val retriever = MediaMetadataRetriever()
 
             try {
                 retriever.setDataSource(context, videoUri)
-
                 retriever.getFrameAtTime(
                     1_000_000,
                     MediaMetadataRetriever.OPTION_CLOSEST_SYNC
                 )
-
             } catch (e: Exception) {
                 null
             } finally {
@@ -338,7 +306,6 @@ fun VideoThumbnail(videoUri: Uri) {
     }
 
     bitmap.value?.let { frame ->
-
         Image(
             bitmap = frame.asImageBitmap(),
             contentDescription = "Video Thumbnail",
@@ -350,10 +317,8 @@ fun VideoThumbnail(videoUri: Uri) {
     }
 }
 
-
 @Composable
 fun VideoPreview(videoUri: Uri) {
-
     val context = LocalContext.current
 
     val player = remember(videoUri) {
@@ -365,22 +330,20 @@ fun VideoPreview(videoUri: Uri) {
     }
 
     var currentPosition by remember(player) {
-        mutableStateOf(0L)
+        mutableLongStateOf(0L)
     }
 
     var videoDuration by remember(player) {
-        mutableStateOf(0L)
+        mutableLongStateOf(0L)
     }
 
     var isPlaying by remember(player) {
         mutableStateOf(false)
     }
 
-    // Update timeline while video plays
     LaunchedEffect(player) {
         while (true) {
             val duration = player.duration
-
             videoDuration = if (duration > 0) duration else 0L
 
             currentPosition = player.currentPosition
@@ -394,8 +357,7 @@ fun VideoPreview(videoUri: Uri) {
                 }
 
             isPlaying = player.isPlaying
-
-            kotlinx.coroutines.delay(200)
+            delay(200)
         }
     }
 
@@ -408,7 +370,6 @@ fun VideoPreview(videoUri: Uri) {
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-
         Text(
             text = "VIDEO PREVIEW",
             color = Color.White,
@@ -418,7 +379,6 @@ fun VideoPreview(videoUri: Uri) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Video screen
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -436,13 +396,11 @@ fun VideoPreview(videoUri: Uri) {
 
         Spacer(modifier = Modifier.height(15.dp))
 
-        // Playback controls
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Text(
                 text = if (isPlaying) "Playing" else "Paused",
                 color = SecondaryText,
@@ -466,7 +424,6 @@ fun VideoPreview(videoUri: Uri) {
             }
         }
 
-        // Timeline heading
         Text(
             text = "EDITING TIMELINE",
             color = Color.White,
@@ -476,7 +433,6 @@ fun VideoPreview(videoUri: Uri) {
 
         Spacer(modifier = Modifier.height(5.dp))
 
-        // Functional seek slider
         Slider(
             value = currentPosition.toFloat().coerceIn(
                 0f,
@@ -490,7 +446,6 @@ fun VideoPreview(videoUri: Uri) {
             enabled = videoDuration > 0
         )
 
-        // Current time and total duration
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -507,6 +462,151 @@ fun VideoPreview(videoUri: Uri) {
                 fontSize = 12.sp
             )
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        TimelineFilmstrip(
+            videoUri = videoUri,
+            videoDuration = videoDuration,
+            currentPosition = currentPosition,
+            onSeek = { position ->
+                player.seekTo(position)
+                currentPosition = position
+            }
+        )
+    }
+}
+
+@Composable
+fun TimelineFilmstrip(
+    videoUri: Uri,
+    videoDuration: Long,
+    currentPosition: Long,
+    onSeek: (Long) -> Unit
+) {
+    val context = LocalContext.current
+
+    val frames by produceState<List<Bitmap>>(
+        initialValue = emptyList(),
+        key1 = videoUri
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+
+            try {
+                retriever.setDataSource(context, videoUri)
+
+                val durationUs = (
+                    retriever.extractMetadata(
+                        MediaMetadataRetriever.METADATA_KEY_DURATION
+                    )?.toLongOrNull() ?: 0L
+                ) * 1_000L
+
+                if (durationUs <= 0L) {
+                    emptyList()
+                } else {
+                    buildList {
+                        val frameCount = 10
+
+                        for (index in 0 until frameCount) {
+                            val timeUs = durationUs * index / (frameCount - 1)
+                            val original = retriever.getFrameAtTime(
+                                timeUs,
+                                MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                            )
+
+                            if (original != null) {
+                                val thumbnail = Bitmap.createScaledBitmap(
+                                    original,
+                                    160,
+                                    90,
+                                    true
+                                )
+
+                                if (thumbnail !== original) {
+                                    original.recycle()
+                                }
+
+                                add(thumbnail)
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                emptyList()
+            } finally {
+                retriever.release()
+            }
+        }
+    }
+
+    if (frames.isEmpty()) {
+        Text(
+            text = "Generating timeline thumbnails...",
+            color = SecondaryText,
+            fontSize = 12.sp
+        )
+        return
+    }
+
+    val frameWidth = 72.dp
+    val stripWidth = frameWidth * frames.size
+    val playheadFraction = (
+        currentPosition.toFloat() /
+            videoDuration.coerceAtLeast(1L).toFloat()
+        ).coerceIn(0f, 1f)
+    val playheadOffset = (stripWidth - 2.dp) * playheadFraction
+
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = "VIDEO FILMSTRIP",
+            color = SecondaryText,
+            fontSize = 11.sp,
+            letterSpacing = 1.sp
+        )
+
+        Spacer(modifier = Modifier.height(7.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(stripWidth)
+                    .height(78.dp)
+                    .clip(RoundedCornerShape(8.dp))
+            ) {
+                Row {
+                    frames.forEachIndexed { index, frame ->
+                        Image(
+                            bitmap = frame.asImageBitmap(),
+                            contentDescription = "Timeline frame ${index + 1}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(frameWidth)
+                                .height(78.dp)
+                                .clickable(enabled = videoDuration > 0L) {
+                                    val targetPosition =
+                                        videoDuration * index / (frames.size - 1)
+                                    onSeek(targetPosition)
+                                }
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .offset(x = playheadOffset)
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(Accent)
+                )
+            }
+        }
     }
 }
 
@@ -518,6 +618,3 @@ fun formatVideoTime(milliseconds: Long): String {
 
     return "%02d:%02d".format(minutes, seconds)
 }
-
-
-
