@@ -54,3 +54,43 @@ class EditorProjectModelTest {
         assertTrue(EditorProject().validationErrors().contains("Add at least one video clip"))
     }
 }
+
+
+class ProjectHistoryTest {
+    private fun project(name: String) = EditorProject(name = name)
+
+    @Test fun undoAndRedoRestorePreviousSnapshots() {
+        val history = ProjectHistory(project("A"))
+        history.record(project("B"))
+        history.record(project("C"))
+        assertEquals("B", history.undo()?.name)
+        assertEquals("C", history.redo()?.name)
+    }
+
+    @Test fun newEditAfterUndoDiscardsRedoBranch() {
+        val history = ProjectHistory(project("A"))
+        history.record(project("B"))
+        history.record(project("C"))
+        history.undo()
+        history.record(project("D"))
+        assertFalse(history.canRedo)
+        assertEquals("D", history.current.name)
+    }
+
+    @Test fun historyDoesNotRecordDuplicateSnapshots() {
+        val initial = project("A")
+        val history = ProjectHistory(initial)
+        history.record(initial)
+        assertFalse(history.canUndo)
+    }
+
+    @Test fun historyCapacityRemainsBounded() {
+        val history = ProjectHistory(project("0"), capacity = 2)
+        history.record(project("1"))
+        history.record(project("2"))
+        history.record(project("3"))
+        assertEquals("2", history.undo()?.name)
+        assertEquals("1", history.undo()?.name)
+        assertNull(history.undo())
+    }
+}
