@@ -8,7 +8,7 @@ AryaEditor is an Android video-editing application built with Kotlin and Jetpack
 - Playback: AndroidX Media3 ExoPlayer and PlayerView.
 - Editing/export: AndroidX Media3 Transformer and Effect APIs.
 - Thumbnails: `MediaMetadataRetriever` on `Dispatchers.IO`.
-- Lightweight persistence: SharedPreferences for project name and last imported video URI.
+- Lightweight persistence: SharedPreferences for project name, last imported video URI and a JSON-backed recent-project list.
 - Theme: Compose Material 3, dark editor palette.
 
 ## Current implementation
