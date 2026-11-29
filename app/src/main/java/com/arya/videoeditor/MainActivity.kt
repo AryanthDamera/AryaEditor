@@ -547,13 +547,18 @@ fun VideoPreview(videoUri: Uri) {
     var trimEndMs by remember(player) {
         mutableLongStateOf(0L)
     }
+    var lastMediaItemIndex by remember(player) { mutableIntStateOf(-1) }
 
     LaunchedEffect(player) {
         while (true) {
             val duration = player.duration
             videoDuration = if (duration > 0) duration else 0L
 
-            if (videoDuration > 0L && trimEndMs == 0L) {
+            if (player.currentMediaItemIndex != lastMediaItemIndex) {
+                lastMediaItemIndex = player.currentMediaItemIndex
+                trimStartMs = 0L
+                trimEndMs = videoDuration
+            } else if (videoDuration > 0L && trimEndMs == 0L) {
                 trimEndMs = videoDuration
             }
 
